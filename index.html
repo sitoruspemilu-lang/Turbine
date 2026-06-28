@@ -1,0 +1,1059 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Simulasi Turbin Angin Interaktif</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(to bottom, #74b9ff, #dfe6e9);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 10px;
+            overflow-x: hidden;
+            transition: background 1s ease;
+        }
+
+        body.night-mode {
+            background: linear-gradient(to bottom, #0c2461, #1e272e);
+        }
+
+        h1 {
+            color: #2d3436;
+            margin-bottom: 5px;
+            text-shadow: 1px 1px 2px rgba(255,255,255,0.8);
+            font-size: clamp(1.2rem, 4vw, 1.8rem);
+            text-align: center;
+            transition: color 0.5s;
+        }
+
+        body.night-mode h1 {
+            color: #f1f2f6;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
+        }
+
+        /* Running Text / Marquee */
+        .marquee-container {
+            width: 100%;
+            max-width: 900px;
+            overflow: hidden;
+            background: linear-gradient(90deg, #0984e3, #00b894);
+            border-radius: 20px;
+            padding: 6px 0;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+        }
+
+        .marquee-text {
+            display: inline-block;
+            white-space: nowrap;
+            padding-left: 100%;
+            animation: marquee 12s linear infinite;
+            color: #ffffff;
+            font-weight: bold;
+            font-size: clamp(0.8rem, 2.5vw, 1rem);
+            letter-spacing: 1px;
+        }
+
+        @keyframes marquee {
+            0% { transform: translateX(0); }
+            100% { transform: translateX(-100%); }
+        }
+
+        .container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            justify-content: center;
+            width: 100%;
+            max-width: 900px;
+        }
+
+        /* Tampilan Visual Turbin - Aspect Ratio 16:9 */
+        .simulation-box {
+            background-color: #f5f6fa;
+            width: 100%;
+            max-width: 640px;
+            aspect-ratio: 16 / 9;
+            border-radius: 12px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+            border: 4px solid #ffffff;
+            transition: border-color 0.5s, box-shadow 0.5s;
+        }
+
+        body.night-mode .simulation-box {
+            border-color: #2c3e50;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.4);
+        }
+
+        /* Awan Bergerak Sesuai Angin */
+        .cloud {
+            position: absolute;
+            background: #ffffff;
+            border-radius: 20px;
+            opacity: 0.8;
+            transition: opacity 0.5s;
+        }
+        .cloud-1 { width: 60px; height: 22px; top: 15%; left: 10%; }
+        .cloud-2 { width: 80px; height: 28px; top: 25%; right: 15%; }
+        .cloud-3 { width: 50px; height: 18px; top: 10%; left: 60%; opacity: 0.6; }
+
+        body.night-mode .cloud {
+            opacity: 0.3;
+            background: #b2bec3;
+        }
+
+        /* Bintang malam */
+        .star {
+            position: absolute;
+            width: 2px;
+            height: 2px;
+            background: #fff;
+            border-radius: 50%;
+            opacity: 0;
+            transition: opacity 1s;
+        }
+        body.night-mode .star {
+            opacity: 0.8;
+            animation: twinkle 2s infinite alternate;
+        }
+        @keyframes twinkle {
+            0% { opacity: 0.3; }
+            100% { opacity: 1; }
+        }
+
+        /* Petir */
+        .lightning {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(255,255,255,0.7);
+            opacity: 0;
+            pointer-events: none;
+            z-index: 10;
+        }
+        .lightning.flash {
+            animation: lightningFlash 0.2s ease-out;
+        }
+        @keyframes lightningFlash {
+            0% { opacity: 0; }
+            20% { opacity: 0.8; }
+            40% { opacity: 0; }
+            60% { opacity: 0.5; }
+            100% { opacity: 0; }
+        }
+
+        /* Partikel Angin (Debu/Daun) */
+        .particle {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            background: #d4a373;
+            border-radius: 50%;
+            opacity: 0;
+            pointer-events: none;
+        }
+        .particle.leaf {
+            width: 8px;
+            height: 5px;
+            background: #27ae60;
+            border-radius: 0 50% 0 50%;
+        }
+
+        /* Tiang Turbin */
+        .tower {
+            position: absolute;
+            bottom: 8%;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 3%;
+            height: 45%;
+            background: linear-gradient(to right, #bdc3c7, #ecf0f1, #95a5a6);
+            border-radius: 4px 4px 0 0;
+            transition: filter 0.3s;
+        }
+        .tower.vibrate {
+            animation: vibrate 0.1s infinite;
+        }
+        @keyframes vibrate {
+            0%, 100% { transform: translateX(-50%) translateX(0); }
+            25% { transform: translateX(-50%) translateX(-1px); }
+            75% { transform: translateX(-50%) translateX(1px); }
+        }
+
+        /* Pondasi/Tanah */
+        .ground {
+            position: absolute;
+            bottom: 0;
+            width: 100%;
+            height: 8%;
+            background-color: #2ecc71;
+            transition: background-color 0.5s;
+        }
+        body.night-mode .ground {
+            background-color: #1e8449;
+        }
+
+        /* Rumput */
+        .grass {
+            position: absolute;
+            bottom: 8%;
+            width: 3px;
+            height: 12px;
+            background: #27ae60;
+            border-radius: 50% 50% 0 0;
+            transform-origin: bottom center;
+            transition: transform 0.3s ease;
+        }
+
+        /* Kepala Rotor / Generator */
+        .hub {
+            position: absolute;
+            top: 47%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 4%;
+            aspect-ratio: 1;
+            background: #7f8c8d;
+            border-radius: 50%;
+            z-index: 3;
+            border: 2px solid #fff;
+            box-shadow: 0 0 10px rgba(0,0,0,0.2);
+        }
+
+        /* Kontainer Bilah yang Berputar */
+        .rotor-blades {
+            position: absolute;
+            top: 47%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            transform-origin: center center;
+            z-index: 2;
+        }
+
+        /* Komponen Bilah Tunggal */
+        .blade {
+            position: absolute;
+            left: -6px;
+            bottom: 0;
+            width: 12px;
+            height: 80px;
+            background: linear-gradient(to top, #ffffff, #e0e0e0);
+            border-radius: 50% 50% 0 0;
+            transform-origin: bottom center;
+            box-shadow: 2px 0 5px rgba(0,0,0,0.05);
+        }
+
+        /* Posisi Tiga Bilah */
+        .blade-1 { transform: rotate(0deg); }
+        .blade-2 { transform: rotate(120deg); }
+        .blade-3 { transform: rotate(240deg); }
+
+        /* Panel Dasbor Kendali */
+        .dashboard {
+            background-color: #ffffff;
+            width: 100%;
+            max-width: 640px;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            transition: background-color 0.5s, color 0.5s;
+        }
+        body.night-mode .dashboard {
+            background-color: #2c3e50;
+            color: #ecf0f1;
+        }
+
+        .dashboard h2 {
+            color: #2d3436;
+            font-size: clamp(1.1rem, 3.5vw, 1.4rem);
+            margin-bottom: 15px;
+            border-bottom: 2px solid #f1f2f6;
+            padding-bottom: 8px;
+            transition: color 0.5s, border-color 0.5s;
+        }
+        body.night-mode .dashboard h2 {
+            color: #ecf0f1;
+            border-color: #34495e;
+        }
+
+        .control-group {
+            margin-bottom: 18px;
+        }
+
+        .control-group label {
+            display: block;
+            font-size: clamp(0.8rem, 2.5vw, 0.9rem);
+            color: #636e72;
+            font-weight: bold;
+            margin-bottom: 8px;
+            transition: color 0.5s;
+        }
+        body.night-mode .control-group label {
+            color: #b2bec3;
+        }
+
+        .control-group input[type="range"] {
+            width: 100%;
+            accent-color: #0984e3;
+            cursor: pointer;
+            height: 8px;
+            border-radius: 4px;
+        }
+
+        /* Tampilan Metrik Data */
+        .telemetry {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .metric-card {
+            background-color: #f1f2f6;
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+            border-left: 4px solid #0984e3;
+            transition: all 0.3s ease;
+            cursor: pointer;
+        }
+        .metric-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+        body.night-mode .metric-card {
+            background-color: #34495e;
+        }
+
+        .metric-card.alert {
+            border-left-color: #d63031;
+            background-color: #ffe6e6;
+            animation: pulseAlert 1s infinite;
+        }
+        body.night-mode .metric-card.alert {
+            background-color: #5c2b2b;
+        }
+        @keyframes pulseAlert {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(214, 48, 49, 0.4); }
+            50% { box-shadow: 0 0 0 8px rgba(214, 48, 49, 0); }
+        }
+
+        .metric-card.warning {
+            border-left-color: #f39c12;
+            background-color: #fff5e6;
+        }
+        body.night-mode .metric-card.warning {
+            background-color: #5c4a2b;
+        }
+
+        .metric-title {
+            font-size: clamp(0.65rem, 2vw, 0.8rem);
+            color: #7f8c8d;
+            text-transform: uppercase;
+            margin-bottom: 4px;
+            transition: color 0.5s;
+        }
+        body.night-mode .metric-title {
+            color: #b2bec3;
+        }
+
+        .metric-value {
+            font-size: clamp(1rem, 3vw, 1.2rem);
+            font-weight: bold;
+            color: #2d3436;
+            transition: color 0.5s;
+        }
+        body.night-mode .metric-value {
+            color: #ecf0f1;
+        }
+
+        /* Info tambahan */
+        .info-panel {
+            margin-top: 15px;
+            padding: 12px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            font-size: clamp(0.75rem, 2.2vw, 0.85rem);
+            color: #555;
+            line-height: 1.5;
+            transition: background-color 0.5s, color 0.5s;
+        }
+        body.night-mode .info-panel {
+            background: #34495e;
+            color: #b2bec3;
+        }
+
+        .info-panel strong {
+            color: #0984e3;
+        }
+
+        /* Audio Controls */
+        .audio-controls {
+            margin-top: 15px;
+            padding: 12px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        .audio-controls span {
+            color: #fff;
+            font-size: clamp(0.8rem, 2.5vw, 0.9rem);
+            font-weight: bold;
+        }
+
+        .audio-btn {
+            background: #fff;
+            color: #667eea;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: clamp(0.75rem, 2.2vw, 0.85rem);
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .audio-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        .audio-btn.active {
+            background: #00b894;
+            color: #fff;
+        }
+
+        .volume-slider {
+            width: 80px;
+            accent-color: #fff;
+        }
+
+        /* Toggle Mode */
+        .mode-toggle {
+            margin-top: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            padding: 8px 12px;
+            background: #f1f2f6;
+            border-radius: 20px;
+            justify-content: center;
+            transition: background 0.3s;
+        }
+        body.night-mode .mode-toggle {
+            background: #34495e;
+        }
+        .mode-toggle:hover {
+            background: #dfe6e9;
+        }
+
+        .toggle-switch {
+            width: 40px;
+            height: 20px;
+            background: #bdc3c7;
+            border-radius: 10px;
+            position: relative;
+            transition: background 0.3s;
+        }
+        .toggle-switch::after {
+            content: '';
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            background: #fff;
+            border-radius: 50%;
+            top: 2px;
+            left: 2px;
+            transition: left 0.3s;
+        }
+        .toggle-switch.on {
+            background: #0984e3;
+        }
+        .toggle-switch.on::after {
+            left: 22px;
+        }
+
+        /* Start Overlay */
+        .start-overlay {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.85);
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+        }
+        .start-overlay.hidden {
+            display: none;
+        }
+        .start-overlay h2 {
+            color: #fff;
+            font-size: clamp(1.5rem, 5vw, 2.5rem);
+            text-align: center;
+            padding: 0 20px;
+        }
+        .start-overlay p {
+            color: #b2bec3;
+            font-size: clamp(0.9rem, 3vw, 1.1rem);
+            text-align: center;
+            max-width: 400px;
+            padding: 0 20px;
+        }
+        .start-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+            border: none;
+            padding: 15px 40px;
+            border-radius: 30px;
+            font-size: clamp(1rem, 3vw, 1.3rem);
+            font-weight: bold;
+            cursor: pointer;
+            animation: pulseBtn 2s infinite;
+            box-shadow: 0 0 20px rgba(102, 126, 234, 0.5);
+        }
+        @keyframes pulseBtn {
+            0%, 100% { transform: scale(1); box-shadow: 0 0 20px rgba(102, 126, 234, 0.5); }
+            50% { transform: scale(1.05); box-shadow: 0 0 40px rgba(102, 126, 234, 0.8); }
+        }
+
+        /* Tooltip */
+        .tooltip {
+            position: fixed;
+            background: #2d3436;
+            color: #fff;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.8rem;
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+            z-index: 100;
+            max-width: 200px;
+        }
+        .tooltip.show {
+            opacity: 1;
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 480px) {
+            body {
+                padding: 8px;
+            }
+            .simulation-box {
+                border-width: 2px;
+            }
+            .dashboard {
+                padding: 15px;
+            }
+            .blade {
+                width: 8px;
+                height: 55px;
+                left: -4px;
+            }
+        }
+
+        @media (min-width: 901px) {
+            .container {
+                flex-direction: row;
+                align-items: flex-start;
+            }
+            .simulation-box {
+                max-width: 55%;
+            }
+            .dashboard {
+                max-width: 40%;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Start Overlay -->
+    <div class="start-overlay" id="startOverlay">
+        <h2>&#127744; Simulasi Turbin Angin</h2>
+        <p>Tekan tombol di bawah untuk memulai simulasi dengan suara angin interaktif yang responsif terhadap kecepatan angin.</p>
+        <button class="start-btn" onclick="startSimulation()">&#9658; Mulai Simulasi</button>
+    </div>
+
+    <h1>Simulasi Turbin Angin</h1>
+
+    <!-- Running Text -->
+    <div class="marquee-container">
+        <div class="marquee-text">&#9733; made in sitorusPM &#9733; Simulasi Edukasi Turbin Angin &#9733; Renewable Energy for Better Future &#9733;</div>
+    </div>
+
+    <div class="container">
+        <!-- AREA VISUALISASI ANIMASI -->
+        <div class="simulation-box" id="simBox">
+            <!-- Bintang -->
+            <div class="star" style="top:10%;left:20%"></div>
+            <div class="star" style="top:5%;left:50%"></div>
+            <div class="star" style="top:15%;left:80%"></div>
+            <div class="star" style="top:8%;left:35%"></div>
+            <div class="star" style="top:12%;left:65%"></div>
+
+            <!-- Petir -->
+            <div class="lightning" id="lightning"></div>
+
+            <!-- Partikel -->
+            <div id="particles"></div>
+
+            <div class="cloud cloud-1" id="cloud1"></div>
+            <div class="cloud cloud-2" id="cloud2"></div>
+            <div class="cloud cloud-3" id="cloud3"></div>
+
+            <div class="tower" id="tower"></div>
+
+            <!-- Rumput -->
+            <div id="grassContainer"></div>
+
+            <!-- Bagian yang akan diputar lewat Javascript -->
+            <div class="rotor-blades" id="rotor">
+                <div class="blade blade-1"></div>
+                <div class="blade blade-2"></div>
+                <div class="blade blade-3"></div>
+            </div>
+
+            <div class="hub"></div>
+            <div class="ground"></div>
+        </div>
+
+        <!-- AREA DASHBOARD KENDALI -->
+        <div class="dashboard">
+            <div>
+                <h2>Dasbor Pemantauan</h2>
+
+                <!-- Input Kecepatan Angin -->
+                <div class="control-group">
+                    <label for="windSpeed">Kecepatan Angin: <span id="windSpeedVal">10</span> m/s</label>
+                    <input type="range" id="windSpeed" min="0" max="30" value="10" step="0.5"
+                        oninput="updateFromSlider()" ontouchstart="showTooltip(event, 'Geser untuk mengatur kecepatan angin')">
+                </div>
+
+                <!-- Status -->
+                <div class="control-group">
+                    <label id="statusLabel" style="color: #27ae60;">Status: Beroperasi Normal</label>
+                </div>
+            </div>
+
+            <!-- Tampilan Data Hasil Simulasi -->
+            <div class="telemetry">
+                <div class="metric-card" id="rpmCard" onclick="showCardInfo('Kecepatan putaran rotor dalam RPM')">
+                    <div class="metric-title">Kecepatan Rotor</div>
+                    <div class="metric-value"><span id="rotorSpeed">60</span> RPM</div>
+                </div>
+                <div class="metric-card" id="powerCard" onclick="showCardInfo('Daya listrik yang dihasilkan turbin')">
+                    <div class="metric-title">Daya Dihasilkan</div>
+                    <div class="metric-value"><span id="powerOut">250</span> kW</div>
+                </div>
+                <div class="metric-card" id="effCard" onclick="showCardInfo('Efisiensi konversi energi angin')">
+                    <div class="metric-title">Efisiensi</div>
+                    <div class="metric-value"><span id="efficiency">35</span>%</div>
+                </div>
+                <div class="metric-card" id="torqueCard" onclick="showCardInfo('Torsi yang dihasilkan rotor')">
+                    <div class="metric-title">Torsi</div>
+                    <div class="metric-value"><span id="torque">40</span> kNm</div>
+                </div>
+            </div>
+
+            <!-- Kontrol Audio Suara Angin -->
+            <div class="audio-controls">
+                <span>&#127911; Suara Angin</span>
+                <button class="audio-btn" id="audioToggle" onclick="toggleAudio()">
+                    <span id="audioIcon">&#9658;</span> <span id="audioText">Putar</span>
+                </button>
+                <input type="range" class="volume-slider" id="volumeSlider" min="0" max="100" value="70" oninput="setVolume(this.value)">
+            </div>
+
+            <!-- Mode Siang/Malam -->
+            <div class="mode-toggle" onclick="toggleNightMode()">
+                <span id="modeLabel">&#127774; Mode Siang</span>
+                <div class="toggle-switch" id="modeSwitch"></div>
+            </div>
+
+            <div class="info-panel">
+                <strong>Keterangan:</strong><br>
+                &#8226; Cut-in speed: 3 m/s (minimum beroperasi)<br>
+                &#8226; Cut-out speed: 25 m/s (rem darurat aktif)<br>
+                &#8226; Daya naik kubik terhadap kecepatan angin<br>
+                &#8226; Klik kartu metrik untuk info detail
+            </div>
+        </div>
+    </div>
+
+    <!-- Tooltip -->
+    <div class="tooltip" id="tooltip"></div>
+
+    <script>
+        // ==================== WEB AUDIO API - SUARA ANIN PROCEDURAL ====================
+        let audioCtx = null;
+        let windNode = null;
+        let windGain = null;
+        let windFilter = null;
+        let rotorNode = null;
+        let rotorGain = null;
+        let isAudioInitialized = false;
+        let isAudioPlaying = false;
+        let currentVolume = 0.7;
+
+        function initAudio() {
+            if (isAudioInitialized) return;
+            try {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+                // --- SUARA ANIN (White Noise + Filter) ---
+                const bufferSize = audioCtx.sampleRate * 2; // 2 detik buffer
+                const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+
+                windNode = audioCtx.createBufferSource();
+                windNode.buffer = buffer;
+                windNode.loop = true;
+
+                windFilter = audioCtx.createBiquadFilter();
+                windFilter.type = 'bandpass';
+                windFilter.frequency.value = 400;
+                windFilter.Q.value = 0.5;
+
+                windGain = audioCtx.createGain();
+                windGain.gain.value = 0;
+
+                windNode.connect(windFilter);
+                windFilter.connect(windGain);
+                windGain.connect(audioCtx.destination);
+                windNode.start();
+
+                // --- SUARA ROTOR (Low frequency rumble) ---
+                rotorNode = audioCtx.createOscillator();
+                rotorNode.type = 'sawtooth';
+                rotorNode.frequency.value = 0;
+
+                const rotorFilter = audioCtx.createBiquadFilter();
+                rotorFilter.type = 'lowpass';
+                rotorFilter.frequency.value = 200;
+
+                rotorGain = audioCtx.createGain();
+                rotorGain.gain.value = 0;
+
+                rotorNode.connect(rotorFilter);
+                rotorFilter.connect(rotorGain);
+                rotorGain.connect(audioCtx.destination);
+                rotorNode.start();
+
+                isAudioInitialized = true;
+            } catch (e) {
+                console.error('Audio init failed:', e);
+            }
+        }
+
+        function updateAudio(windSpeed, rotorRPM) {
+            if (!isAudioInitialized || !isAudioPlaying) return;
+
+            // Suara angin: semakin kencang angin, semakin keras dan tinggi frekuensinya
+            let windVol = 0;
+            let windFreq = 200;
+
+            if (windSpeed >= 3 && windSpeed <= 25) {
+                // Normalisasi 3-25 ke 0-1
+                const intensity = (windSpeed - 3) / 22;
+                windVol = intensity * currentVolume * 0.5; // max 0.5 agar tidak terlalu keras
+                windFreq = 200 + intensity * 800; // 200Hz - 1000Hz
+            }
+
+            // Smooth transition
+            if (windGain) {
+                windGain.gain.setTargetAtTime(windVol, audioCtx.currentTime, 0.1);
+            }
+            if (windFilter) {
+                windFilter.frequency.setTargetAtTime(windFreq, audioCtx.currentTime, 0.1);
+            }
+
+            // Suara rotor: berdasarkan RPM
+            let rotorVol = 0;
+            let rotorFreq = 0;
+
+            if (rotorRPM > 0) {
+                rotorFreq = 20 + (rotorRPM / 180) * 40; // 20-60 Hz
+                rotorVol = (rotorRPM / 180) * currentVolume * 0.15;
+            }
+
+            if (rotorNode) {
+                rotorNode.frequency.setTargetAtTime(rotorFreq, audioCtx.currentTime, 0.1);
+            }
+            if (rotorGain) {
+                rotorGain.gain.setTargetAtTime(rotorVol, audioCtx.currentTime, 0.1);
+            }
+        }
+
+        // ==================== DOM ELEMENTS ====================
+        const windInput = document.getElementById('windSpeed');
+        const windSpeedVal = document.getElementById('windSpeedVal');
+        const rotorSpeedDisplay = document.getElementById('rotorSpeed');
+        const powerOutDisplay = document.getElementById('powerOut');
+        const efficiencyDisplay = document.getElementById('efficiency');
+        const torqueDisplay = document.getElementById('torque');
+        const powerCard = document.getElementById('powerCard');
+        const rpmCard = document.getElementById('rpmCard');
+        const effCard = document.getElementById('effCard');
+        const torqueCard = document.getElementById('torqueCard');
+        const statusLabel = document.getElementById('statusLabel');
+        const rotor = document.getElementById('rotor');
+        const tower = document.getElementById('tower');
+        const lightning = document.getElementById('lightning');
+        const simBox = document.getElementById('simBox');
+
+        const cloud1 = document.getElementById('cloud1');
+        const cloud2 = document.getElementById('cloud2');
+        const cloud3 = document.getElementById('cloud3');
+        const audioToggle = document.getElementById('audioToggle');
+        const audioIcon = document.getElementById('audioIcon');
+        const audioText = document.getElementById('audioText');
+        const volumeSlider = document.getElementById('volumeSlider');
+        const tooltip = document.getElementById('tooltip');
+
+        // ==================== STATE ====================
+        let currentRotation = 0;
+        let cloud1X = 10, cloud2X = 70, cloud3X = 40;
+        let isNightMode = false;
+        let lightningTimer = 0;
+        let particles = [];
+        let grassElements = [];
+
+        // ==================== INIT ====================
+        function createGrass() {
+            const container = document.getElementById('grassContainer');
+            for (let i = 0; i < 30; i++) {
+                const g = document.createElement('div');
+                g.className = 'grass';
+                g.style.left = (Math.random() * 100) + '%';
+                g.style.height = (8 + Math.random() * 8) + 'px';
+                container.appendChild(g);
+                grassElements.push(g);
+            }
+        }
+        createGrass();
+
+        function createParticles() {
+            const container = document.getElementById('particles');
+            for (let i = 0; i < 15; i++) {
+                const p = document.createElement('div');
+                p.className = Math.random() > 0.5 ? 'particle' : 'particle leaf';
+                p.style.left = (Math.random() * 100) + '%';
+                p.style.top = (30 + Math.random() * 50) + '%';
+                container.appendChild(p);
+                particles.push({
+                    el: p,
+                    x: parseFloat(p.style.left),
+                    y: parseFloat(p.style.top),
+                    speed: 0.5 + Math.random(),
+                    wobble: Math.random() * Math.PI * 2
+                });
+            }
+        }
+        createParticles();
+
+        // ==================== INTERACTIONS ====================
+        function startSimulation() {
+            document.getElementById('startOverlay').classList.add('hidden');
+            initAudio();
+            toggleAudio(); // Auto start audio
+        }
+
+        function toggleAudio() {
+            if (!isAudioInitialized) {
+                initAudio();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            isAudioPlaying = !isAudioPlaying;
+            if (isAudioPlaying) {
+                audioToggle.classList.add('active');
+                audioIcon.innerHTML = '&#10074;&#10074;';
+                audioText.textContent = 'Jeda';
+            } else {
+                audioToggle.classList.remove('active');
+                audioIcon.innerHTML = '&#9658;';
+                audioText.textContent = 'Putar';
+                if (windGain) windGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.1);
+                if (rotorGain) rotorGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.1);
+            }
+        }
+
+        function setVolume(val) {
+            currentVolume = val / 100;
+        }
+
+        function toggleNightMode() {
+            isNightMode = !isNightMode;
+            document.body.classList.toggle('night-mode');
+            document.getElementById('modeSwitch').classList.toggle('on');
+            document.getElementById('modeLabel').textContent = isNightMode ? '&#127769; Mode Malam' : '&#127774; Mode Siang';
+        }
+
+        function updateFromSlider() {
+            // Triggered on input
+        }
+
+        function showTooltip(e, text) {
+            tooltip.textContent = text;
+            tooltip.classList.add('show');
+            tooltip.style.left = (e.touches ? e.touches[0].clientX : e.clientX) + 'px';
+            tooltip.style.top = ((e.touches ? e.touches[0].clientY : e.clientY) - 40) + 'px';
+            setTimeout(() => tooltip.classList.remove('show'), 2000);
+        }
+
+        function showCardInfo(text) {
+            tooltip.textContent = text;
+            tooltip.classList.add('show');
+            const rect = event.target.getBoundingClientRect();
+            tooltip.style.left = rect.left + 'px';
+            tooltip.style.top = (rect.top - 40) + 'px';
+            setTimeout(() => tooltip.classList.remove('show'), 2500);
+        }
+
+        // ==================== MAIN LOOP ====================
+        function updateSimulation() {
+            const windSpeed = parseFloat(windInput.value);
+            windSpeedVal.textContent = windSpeed.toFixed(1);
+
+            let rotorRPM = 0, powerKW = 0, efficiency = 0, torque = 0;
+            let statusText = "";
+            let statusColor = "";
+            let cardClass = "metric-card";
+
+            if (windSpeed < 3) {
+                rotorRPM = 0; powerKW = 0; efficiency = 0; torque = 0;
+                statusText = "Status: Angin Terlalu Lemah";
+                statusColor = "#7f8c8d";
+            } else if (windSpeed > 25) {
+                rotorRPM = 0; powerKW = 0; efficiency = 0; torque = 0;
+                statusText = "Status: REM DARURAT (Badai)";
+                statusColor = "#d63031";
+                cardClass = "metric-card alert";
+
+                // Lightning effect during storm
+                lightningTimer++;
+                if (lightningTimer > 60 + Math.random() * 120) {
+                    lightning.classList.add('flash');
+                    setTimeout(() => lightning.classList.remove('flash'), 300);
+                    lightningTimer = 0;
+                }
+            } else {
+                rotorRPM = windSpeed * 6;
+                powerKW = Math.round(Math.pow(windSpeed, 3) * 0.25);
+                efficiency = Math.min(45, 20 + (windSpeed - 3) * 2.5);
+                torque = (powerKW > 0) ? (powerKW / (rotorRPM * 0.1047)).toFixed(1) : 0;
+
+                if (windSpeed > 20) {
+                    statusText = "Status: Peringatan Beban Tinggi";
+                    statusColor = "#f39c12";
+                    cardClass = "metric-card warning";
+                } else {
+                    statusText = "Status: Beroperasi Normal";
+                    statusColor = "#2ecc71";
+                    cardClass = "metric-card";
+                }
+            }
+
+            statusLabel.textContent = statusText;
+            statusLabel.style.color = statusColor;
+
+            powerCard.className = cardClass;
+            rpmCard.className = cardClass;
+            effCard.className = cardClass;
+            torqueCard.className = cardClass;
+
+            // Update displays with counting animation effect
+            rotorSpeedDisplay.textContent = Math.round(rotorRPM);
+            powerOutDisplay.textContent = powerKW;
+            efficiencyDisplay.textContent = Math.round(efficiency);
+            torqueDisplay.textContent = torque;
+
+            // Rotor animation
+            const rotationSpeed = rotorRPM * 0.1;
+            currentRotation += rotationSpeed;
+            rotor.style.transform = `translate(-50%, -50%) rotate(${currentRotation}deg)`;
+
+            // Tower vibration on high wind
+            if (windSpeed > 20) {
+                tower.classList.add('vibrate');
+            } else {
+                tower.classList.remove('vibrate');
+            }
+
+            // Cloud movement
+            const cloudSpeed = windSpeed * 0.05;
+            cloud1X += cloudSpeed * 0.5;
+            cloud2X += cloudSpeed * 0.8;
+            cloud3X += cloudSpeed * 0.3;
+            if (cloud1X > 110) cloud1X = -20;
+            if (cloud2X > 110) cloud2X = -25;
+            if (cloud3X > 110) cloud3X = -15;
+            cloud1.style.left = cloud1X + '%';
+            cloud2.style.left = cloud2X + '%';
+            cloud3.style.left = cloud3X + '%';
+
+            // Particle animation (wind debris)
+            particles.forEach(p => {
+                if (windSpeed < 2) {
+                    p.el.style.opacity = 0;
+                    return;
+                }
+                p.el.style.opacity = Math.min(0.8, windSpeed / 15);
+                p.x += p.speed * (windSpeed / 5);
+                p.wobble += 0.1;
+                p.el.style.left = p.x + '%';
+                p.el.style.top = (p.y + Math.sin(p.wobble) * 2) + '%';
+                p.el.style.transform = `rotate(${p.wobble * 20}deg)`;
+                if (p.x > 105) {
+                    p.x = -5;
+                    p.y = 30 + Math.random() * 50;
+                }
+            });
+
+            // Grass swaying
+            grassElements.forEach((g, i) => {
+                const sway = Math.sin(Date.now() / 500 + i) * (windSpeed / 3);
+                g.style.transform = `rotate(${sway}deg)`;
+            });
+
+            // Update audio
+            updateAudio(windSpeed, rotorRPM);
+
+            requestAnimationFrame(updateSimulation);
+        }
+
+        updateSimulation();
+    </script>
+</body>
+</html>
